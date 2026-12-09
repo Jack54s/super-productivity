@@ -87,6 +87,8 @@ import { BackgroundTask } from '@capawesome/capacitor-background-task';
 import { PLUGIN_INITIALIZER_PROVIDER } from './app/plugins/plugin-initializer';
 import { initializeMatMenuTouchFix } from './app/features/tasks/task-context-menu/mat-menu-touch-monkey-patch';
 import { Log, SyncLog } from './app/core/log';
+import { setDevErrorDialogHandlers } from './app/util/dev-error';
+import { alertDialog, confirmDialog } from './app/util/native-dialogs';
 import { setLegacyKdfWarningHandler } from '@sp/sync-core';
 import { OperationWriteFlushService } from './app/op-log/sync/operation-write-flush.service';
 import { BackgroundExitSyncService } from './app/imex/sync/background-exit-sync.service';
@@ -146,6 +148,15 @@ setLegacyKdfWarningHandler(() => {
 // resolution for the session (bootstrapApplication's .then runs after first
 // render, which is too late).
 registerDefaultLocale();
+
+// `devError` no longer imports the dialog implementations statically, because
+// that graph reaches `window.ea` and `@angular/core` and must stay loadable in a
+// headless host. Wire the real ones back in here so browser behaviour is
+// unchanged.
+setDevErrorDialogHandlers({
+  alert: alertDialog,
+  confirm: confirmDialog,
+});
 
 bootstrapApplication(AppComponent, {
   providers: [

@@ -1,0 +1,54 @@
+services:
+  headless:
+    build:
+      context: .
+      dockerfile: Dockerfile.headless
+    image: super-productivity-headless:local
+    container_name: sp-headless
+    restart: unless-stopped
+    init: true
+
+    # Copy tools/headless-server/headless.env.example to ./headless.env and
+    # fill in the secrets before starting the stack.
+    env_file:
+      - ./headless.env
+
+    # Fixed runtime paths inside the container. The environment file supplies
+    # credentials and optional overrides only.
+    environment:
+      # Today membership uses local calendar dates; the container must not
+      # silently use UTC when the user lives in another timezone (see README).
+      TZ: ${TZ:-Asia/Shanghai}
+      SP_HEADLESS_DB_PATH: /data/todo_task.db
+      SP_HEADLESS_HOST: 0.0.0.0
+      SP_HEADLESS_PORT: 8881
+      SP_SUPERSYNC_CURSOR_FILE: /data/todo_task.db.sync-cursor.json
+
+    # Bind the published port to loopback. Put a TLS reverse proxy in front if
+    # the API must be reachable from other machines.
+    ports:
+      - '127.0.0.1:8881:8881'
+
+    volumes:
+      - headless_data:/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e
+          "fetch('http://127.0.0.1:8881/health')
+          .then(r=>process.exit(r.ok?0:1))
+          .catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  headless_data:

@@ -1,7 +1,16 @@
 import { InjectionToken } from '@angular/core';
 
-export const IS_ANDROID_WEB_VIEW = !!(window as any).SUPAndroid;
-export const IS_F_DROID_APP = !!(window as any).SUPFDroid;
+/**
+ * Module-scope evaluation, so the `window` read must be guarded: this module is
+ * reachable from the data layer (`app.constants.ts` → here), and a headless host
+ * has no `window`. Outside a browser both flags are simply false.
+ */
+const globalScope = (typeof window !== 'undefined' ? window : undefined) as
+  | any
+  | undefined;
+
+export const IS_ANDROID_WEB_VIEW = !!globalScope?.SUPAndroid;
+export const IS_F_DROID_APP = !!globalScope?.SUPFDroid;
 
 /**
  * Injection token for IS_ANDROID_WEB_VIEW to enable testing.

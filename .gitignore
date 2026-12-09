@@ -45,7 +45,6 @@ android/.idea
 .history
 
 # misc
-\\backups
 /backups
 /.angular
 /.sass-cache
@@ -128,3 +127,24 @@ data/
 
 # Generated App Store Connect "What's New" notes (see tools/prepare-appstore-release-notes.js)
 /fastlane/appstore_metadata
+
+# --- Headless server: local-only files ---
+# Feasibility probes are not part of the deliverable (including their bundles
+# and test databases).
+/tools/headless-probe/
+
+# Generated bundles, local credentials and backups
+/tools/headless-server/.headless-server.cjs
+/tools/headless-server/.headless-tsc/
+/tools/headless-server/.headless-unit-tests.cjs
+/tools/headless-server/.seed-demo.cjs
+/headless.env
+/headless-data-backup/
+/headless-data-backup.tgz
+
+# Local SQLite databases and SuperSync cursors (default and ad-hoc test names)
+/todo_task*.db*
+/todo_task*.sync-cursor.json*
+
+# Local assistant workspace metadata (not part of the repository)
+/.workbuddy-ai/

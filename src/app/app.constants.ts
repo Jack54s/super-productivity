@@ -2,9 +2,26 @@ import { InjectionToken } from '@angular/core';
 import { IS_ANDROID_WEB_VIEW } from './util/is-android-web-view';
 import { IS_IOS_NATIVE } from './util/is-native-platform';
 
+/**
+ * The Electron preload bridge, or `undefined` outside Electron.
+ *
+ * These constants are evaluated at module load time, and this module sits on the
+ * data layer's import path (`task.reducer.ts` → `root-store/meta/load-all-data.action.ts`
+ * → `op-log/model/model-config.ts` → `features/config/default-global-config.const.ts`
+ * → `imex/sync/onedrive-auth-mode.const.ts` → here). Any host without a DOM — the
+ * headless server, a plain Node test runner — would otherwise throw a
+ * ReferenceError before a single reducer could be constructed. Accessing the
+ * bridge defensively keeps browser behaviour byte-identical while making the
+ * module loadable anywhere.
+ */
+const electronBridge = (): any =>
+  typeof window !== 'undefined' ? (window as any).ea : undefined;
+
 // Other Electron apps can embed the web app without our preload bridge.
 export const IS_ELECTRON =
-  navigator.userAgent.toLowerCase().indexOf(' electron/') > -1 && !!window.ea;
+  typeof navigator !== 'undefined' &&
+  navigator.userAgent.toLowerCase().indexOf(' electron/') > -1 &&
+  !!electronBridge();
 
 /**
  * Injection token for IS_ELECTRON to enable testing.
@@ -21,10 +38,10 @@ export const IS_WEB_BROWSER = !IS_ELECTRON && !IS_ANDROID_WEB_VIEW;
 // Overlay won't render there). Mirrors electron/common.const.ts so the renderer
 // and main process agree. See global-theme.service.ts / main-window.ts.
 // (window.ea.isGnomeDesktop() still exists on the bridge for plugin use.)
-export const IS_GNOME_WAYLAND = IS_ELECTRON && window.ea.isGnomeWayland();
+export const IS_GNOME_WAYLAND = IS_ELECTRON && electronBridge()!.isGnomeWayland();
 // True only inside the Electron build — preload exposes process.arch.
 // Web builds can't reliably distinguish Apple Silicon from Intel and stay false.
-export const IS_APPLE_SILICON = IS_ELECTRON && window.ea.isAppleSilicon();
+export const IS_APPLE_SILICON = IS_ELECTRON && electronBridge()!.isAppleSilicon();
 interface DonationUiPlatformContext {
   isIosNative: boolean;
   isElectron: boolean;
@@ -44,7 +61,7 @@ export const isDonationUiRestricted = ({
 export const IS_DONATION_UI_RESTRICTED = isDonationUiRestricted({
   isIosNative: IS_IOS_NATIVE,
   isElectron: IS_ELECTRON,
-  isMacOS: IS_ELECTRON && window.ea.isMacOS(),
+  isMacOS: IS_ELECTRON && electronBridge()!.isMacOS(),
 });
 
 export const IS_DONATION_UI_RESTRICTED_TOKEN = new InjectionToken<boolean>(

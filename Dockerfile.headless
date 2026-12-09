@@ -1,0 +1,72 @@
+# syntax=docker/dockerfile:1
+
+# Headless server only. The repo root Dockerfile builds the web app and is not
+# used here. This image contains no Electron, browser or nginx.
+
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS build
+
+WORKDIR /app
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      git ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+
+# Install dependencies first. `prepare` needs the package manifests and sources
+# of the local packages, so copy those before npm ci.
+COPY package*.json ./
+COPY packages/sync-core/package*.json ./packages/sync-core/
+COPY packages/sync-core/tsconfig*.json ./packages/sync-core/
+COPY packages/sync-core/tsup.config.ts ./packages/sync-core/
+COPY packages/sync-core/src ./packages/sync-core/src
+COPY packages/sync-providers/package*.json ./packages/sync-providers/
+COPY packages/sync-providers/tsconfig*.json ./packages/sync-providers/
+COPY packages/sync-providers/tsup.config.ts ./packages/sync-providers/
+COPY packages/sync-providers/src ./packages/sync-providers/src
+COPY packages/plugin-api/package*.json ./packages/plugin-api/
+COPY packages/plugin-api/tsconfig.json ./packages/plugin-api/
+COPY packages/plugin-api/src ./packages/plugin-api/src
+COPY packages/shared-schema/package*.json ./packages/shared-schema/
+COPY packages/shared-schema/tsconfig.json ./packages/shared-schema/
+COPY packages/shared-schema/tsup.config.ts ./packages/shared-schema/
+COPY packages/shared-schema/src ./packages/shared-schema/src
+COPY tsconfig*.json ./
+COPY tools/ ./tools/
+
+RUN npm ci --ignore-scripts || npm i --ignore-scripts
+RUN npm run prepare
+
+# Full source is needed by the patched tsc build. env.generated.ts is excluded
+# by .dockerignore and regenerated below.
+COPY . .
+RUN npm run env && npm run headless:build
+
+FROM node:22-bookworm-slim
+
+ENV NODE_ENV=production
+# Node resolves calendar dates in the process timezone; default to the user's
+# common zone and allow docker-compose (TZ env) to override at deploy time.
+ENV TZ=Asia/Shanghai
+
+WORKDIR /app
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      ca-certificates tini tzdata \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /data \
+    && chown -R node:node /app /data
+
+# The bundle is self-contained; runtime node_modules are not required.
+COPY --from=build --chown=node:node \
+    /app/tools/headless-server/.headless-server.cjs \
+    /app/tools/headless-server/.headless-server.cjs
+
+USER node
+
+VOLUME /data
+EXPOSE 8881
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "--no-warnings", "tools/headless-server/.headless-server.cjs"]

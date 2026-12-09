@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "./.headless-tsc",
+    "sourceMap": false,
+    "declaration": false,
+    "module": "esnext",
+    "moduleResolution": "bundler"
+  }
+}

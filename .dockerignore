@@ -52,3 +52,21 @@ packages/super-sync-server/public/terms.html
 # Our hosted instance's Terms of Service — names German law, a Leipzig venue and our own
 # contact address. Operators supply their own via <DATA_DIR>/legal/terms.html.
 packages/super-sync-server/legal/
+
+# --- Headless server build context exclusions ---
+# Local credentials and generated env constants must never be baked into an image.
+headless.env
+src/app/config/env.generated.ts
+
+# Local state and generated headless artifacts. The Dockerfile regenerates the
+# bundle with the patched tsc build.
+todo_task.db*
+tools/headless-server/.headless-server.cjs
+tools/headless-server/.headless-tsc/
+tools/headless-server/.headless-unit-tests.cjs
+tools/headless-server/.seed-demo.cjs
+tools/headless-probe
+.tmp
+.workbuddy-ai
+headless-data-backup/
+headless-data-backup.tgz
