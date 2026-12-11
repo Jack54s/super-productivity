@@ -547,7 +547,45 @@ sudo systemctl restart sp-headless
 
 ## 10. Docker Compose 部署
 
-仓库提供了独立的 headless Docker 配置：
+仓库提供了两套 headless Docker 配置，按服务器配置选择：
+
+### 10.1 小服务器（如 1C1G）— 推荐本地构建 bundle 再上传
+
+`Dockerfile.headless` 在容器内完成 `npm ci` + patched `tsc` + `esbuild`，1C1G 机器会非常慢甚至 OOM。
+更稳的做法是**在本地编译，把自包含的 bundle 打到服务器**，服务器镜像只复制文件、不编译：
+
+本地（有完整工具链）：
+
+```bash
+npm run headless:package-runtime
+# 生成 ./headless-runtime-bundle.tar.gz
+```
+
+传到服务器：
+
+```bash
+scp headless-runtime-bundle.tar.gz user@server:~/
+ssh user@server
+tar -xzf headless-runtime-bundle.tar.gz && cd headless-runtime
+cp headless.env.example headless.env && chmod 600 headless.env
+# 编辑 headless.env，填入 token 与 SuperSync 凭据
+docker compose -f docker-compose.headless-runtime.yml up -d --build
+```
+
+服务器的 `--build` 只做 `COPY .headless-server.cjs` + apt 装三个小包（tzdata/ca-certificates/tini），几秒完成。
+bundle 已验证可在无 `node_modules` 的目录独立启动。真实凭据、数据库、cursor、源码都不在压缩包里；
+打包内容以 `tools/headless-server/package-runtime.mjs` 的白名单为准。
+
+涉及文件：
+
+```text
+Dockerfile.headless.runtime
+docker-compose.headless-runtime.yml
+tools/headless-server/package-runtime.mjs
+tools/headless-server/DEPLOY-RUNTIME.md   # 打进包里的服务器运行手册
+```
+
+### 10.2 资源充足的机器 — 容器内完整构建
 
 ```text
 Dockerfile.headless
@@ -565,7 +603,7 @@ chmod 600 headless.env
 docker compose -f docker-compose.headless.yml up -d --build
 ```
 
-容器内监听 `0.0.0.0:8881`，宿主机只映射：
+两种方式的容器内都监听 `0.0.0.0:8881`，宿主机只映射：
 
 ```text
 127.0.0.1:8881:8881

@@ -1,0 +1,56 @@
+# Runtime-only compose for the "build locally, ship the bundle" workflow.
+#
+# The build context is a small staging directory produced locally by
+# tools/headless-server/package-runtime.<ext> — it contains only the prebuilt
+# bundle, Dockerfile.headless.runtime, this compose file and headless.env.
+# No source tree and no node_modules are transferred to the server.
+#
+# On the 1C1G server this compose builds in seconds (just a COPY of the bundle
+# plus apt install of tzdata/ca-certificates/tini); no TypeScript build runs.
+
+services:
+  headless:
+    build:
+      context: .
+      dockerfile: Dockerfile.headless.runtime
+    image: super-productivity-headless:local
+    container_name: sp-headless
+    restart: unless-stopped
+    init: true
+
+    env_file:
+      - ./headless.env
+
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      SP_HEADLESS_DB_PATH: /data/todo_task.db
+      SP_HEADLESS_HOST: 0.0.0.0
+      SP_HEADLESS_PORT: 8881
+      SP_SUPERSYNC_CURSOR_FILE: /data/todo_task.db.sync-cursor.json
+
+    ports:
+      - '127.0.0.1:8881:8881'
+
+    volumes:
+      - headless_data:/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e
+          "fetch('http://127.0.0.1:8881/health')
+          .then(r=>process.exit(r.ok?0:1))
+          .catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  headless_data:

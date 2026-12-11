@@ -1214,3 +1214,41 @@ limitations, then raised two real gaps. Both were fixed.
 - `npm run test:headless`: pass (35 tests).
 - Real `todo_task.db` copy: 397 ops replayed, `/tasks` 11, `/inbox/tasks` 3,
   `/planner/tasks` 9; original DB hash unchanged before/after.
+
+---
+
+## Appendix M — Local-build / ship-bundle deployment for small hosts (2026-12-11)
+
+The original `Dockerfile.headless` is a multi-stage image that runs `npm ci`,
+patched `tsc` and `esbuild` inside the container. On a 1C1G server that build
+is impractical. Verified that `.headless-server.cjs` is self-contained: its
+only external `require`s are Node builtins (`crypto`, `fs`), and it starts and
+answers `/health` + `/status` from an empty directory with no `node_modules`.
+
+Added a second deployment path (chosen by the user) that moves the build to the
+local machine and ships only the compiled bundle:
+
+- `Dockerfile.headless.runtime` — runtime-only image, no build stage; just
+  `COPY .headless-server.cjs` plus apt install of `tzdata` / `ca-certificates` /
+  `tini`. Builds in seconds on a small host.
+- `docker-compose.headless-runtime.yml` — matching compose; same env_file,
+  volume, loopback port binding, healthcheck and security options as the
+  original compose.
+- `tools/headless-server/package-runtime.mjs` — local packager. Runs
+  `headless:build`, then tars a whitelist: bundle, both runtime files,
+  `headless.env.example`, `DEPLOY-RUNTIME.md`. Secrets/DB/cursor/source are
+  excluded by construction. Exposed as `npm run headless:package-runtime`.
+- `tools/headless-server/DEPLOY-RUNTIME.md` — server-side runbook shipped inside
+  the tarball (prereqs, offline image pull, extract/run, backup, upgrade,
+  reverse proxy, TZ).
+- Docs: `tools/headless-server/DOCKER.md` and `docs/headless-server-deployment.md`
+  §10 now present both paths; `.gitignore` ignores the output tarball.
+
+**Verification (2026-12-11)**
+
+- Bundle isolation: copied `.headless-server.cjs` alone into a temp dir with no
+  `node_modules`; started it and got `200` from `/health` and a valid `/status`.
+- `npm run headless:package-runtime`: passes (see final tar listing check).
+- Dockerfiles/compose are static-only: no Docker daemon on this host, so image
+  build was not executed; validated by inspection and by the bundle isolation
+  run above.

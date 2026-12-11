@@ -141,6 +141,10 @@ data/
 /headless.env
 /headless-data-backup/
 /headless-data-backup.tgz
+# Prebuilt runtime tarball produced locally for small servers (contains the
+# compiled bundle; regenerate with `npm run headless:package-runtime`).
+/headless-runtime-bundle.tar.gz
+/.headless-runtime-stage-*/
 
 # Local SQLite databases and SuperSync cursors (default and ad-hoc test names)
 /todo_task*.db*

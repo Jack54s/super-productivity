@@ -140,6 +140,7 @@
     "startFrontend:prod": "npm run env && ng serve --configuration production",
     "headless:build": "tsc -p tools/headless-server/tsconfig.build.json && node node_modules/esbuild/bin/esbuild tools/headless-server/.headless-tsc/tools/headless-server/main.js --bundle --platform=node --format=cjs --target=node22 --outfile=tools/headless-server/.headless-server.cjs --tsconfig=tsconfig.base.json",
     "headless:start": "npm run headless:build && node --no-warnings tools/headless-server/.headless-server.cjs",
+    "headless:package-runtime": "node tools/headless-server/package-runtime.mjs",
     "headless:seed-demo": "node node_modules/esbuild/bin/esbuild tools/headless-server/seed-demo.ts --bundle --platform=node --format=cjs --target=node22 --outfile=tools/headless-server/.seed-demo.cjs --alias:src=./src --tsconfig=tsconfig.base.json && node --no-warnings tools/headless-server/.seed-demo.cjs",
     "typecheck:headless": "tsc -p tools/headless-server/tsconfig.json --noEmit",
     "headless:unit-build": "node node_modules/esbuild/bin/esbuild tools/headless-server/unit-tests.ts --bundle --platform=node --format=cjs --target=node22 --outfile=tools/headless-server/.headless-unit-tests.cjs --tsconfig=tsconfig.base.json",

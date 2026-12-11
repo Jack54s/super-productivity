@@ -2,6 +2,75 @@
 
 这套 Docker 配置专门给 headless server 使用，不影响仓库现有的 web、E2E 或 SuperSync server compose 文件。
 
+有两套部署方式，按服务器配置选：
+
+- **小机器（如 1C1G）— 推荐「本地构建 + 传 bundle」**：编译在本地完成，服务器只 COPY 一个文件，几秒即可构建。见下方「方案 B」。
+- **机器资源充足 — 容器内完整构建**：见本文其余章节（原 `Dockerfile.headless`）。
+
+## 方案 B：本地构建 bundle，服务器直接运行（1C1G 推荐）
+
+`Dockerfile.headless` 是多阶段构建，第一阶段要在容器内跑 `npm ci` + patched `tsc` + `esbuild`，
+1C1G 机器会非常慢甚至 OOM。方案 B 把这些全部移到本地：本地产出自包含的
+`.headless-server.cjs`（已验证不依赖 node_modules，可独立启动），服务器镜像只做一次 COPY。
+
+涉及文件：
+
+```text
+Dockerfile.headless.runtime           # 只有 COPY、无构建阶段的 runtime 镜像
+docker-compose.headless-runtime.yml   # 配套 compose
+tools/headless-server/package-runtime.mjs   # 本地打包脚本
+tools/headless-server/DEPLOY-RUNTIME.md     # 会打进压缩包的服务器运行说明
+```
+
+### 1. 本地打包（在有完整工具链的机器上）
+
+```bash
+npm ci                              # 若尚未安装依赖
+npm run headless:package-runtime
+```
+
+该命令会：跑 `npm run headless:build`（含 typia 两步构建）→ 生成自包含 bundle →
+把以下白名单文件打成 `./headless-runtime-bundle.tar.gz`：
+
+```text
+.headless-server.cjs
+Dockerfile.headless.runtime
+docker-compose.headless-runtime.yml
+headless.env.example
+DEPLOY-RUNTIME.md
+```
+
+真实凭据（`headless.env`）、数据库、cursor 和源码都不在包里。
+
+### 2. 传到服务器并运行
+
+```bash
+scp headless-runtime-bundle.tar.gz user@server:~/
+ssh user@server
+tar -xzf headless-runtime-bundle.tar.gz && cd headless-runtime
+cp headless.env.example headless.env && chmod 600 headless.env
+# 编辑 headless.env，填入 SP_HEADLESS_TOKEN 与 SuperSync 凭据
+docker compose -f docker-compose.headless-runtime.yml up -d --build
+```
+
+服务器上的 `--build` 只复制 bundle + apt 装三个小包（tzdata/ca-certificates/tini），不跑 TypeScript 构建。
+完整的服务器运行手册（前置条件、离线拉取、备份、升级、排错）已打进包里的 `DEPLOY-RUNTIME.md`。
+
+### 3. 升级
+
+升级永远在本地打包，不要把源码或 `node_modules` 传到服务器：
+
+```bash
+# 本地
+git pull && npm run headless:package-runtime
+scp headless-runtime-bundle.tar.gz user@server:~/
+# 服务器：解压覆盖，保留 headless.env 与数据 volume，再 up -d --build
+```
+
+---
+
+## 方案 A：容器内完整构建（原方式，机器资源充足时）
+
 涉及文件：
 
 ```text
